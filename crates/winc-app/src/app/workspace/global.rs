@@ -463,16 +463,24 @@ impl App {
         self.request_redraw();
     }
 
-    /// 把侧栏切换到文件树，并把焦点交给文件树（`⇧⌘E`）。
-    pub(in crate::app) fn show_files(&mut self) {
-        self.set_sidebar_view(SidebarView::Files);
+    /// 把侧栏切换到 `view` 并展开，焦点落在该视图上。
+    ///
+    /// 只做共同的部分：切换视图、展开侧栏、交还焦点。搜索和提交视图切过去之后还要做准备（查找
+    /// 输入框、刷新改动），点击视图切换时走 `App::show_sidebar_page`，各自的命令走自己的入口。
+    pub(in crate::app) fn show_sidebar_view(&mut self, view: SidebarView) {
+        self.set_sidebar_view(view);
 
         if !self.panels.sidebar.visible {
             self.set_sidebar(true);
         }
 
-        self.focus = Focus::Tree;
+        self.focus = self.sidebar_view_focus();
         self.request_redraw();
+    }
+
+    /// 把侧栏切换到文件树，并把焦点交给文件树（`⇧⌘E`）。
+    pub(in crate::app) fn show_files(&mut self) {
+        self.show_sidebar_view(SidebarView::Files);
     }
 
     /// 把侧栏切换到搜索面板，并把焦点放进查找输入框（`⇧⌘F` / `⇧⌘H`）。

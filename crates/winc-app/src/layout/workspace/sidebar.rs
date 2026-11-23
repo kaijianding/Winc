@@ -137,18 +137,71 @@ pub enum SidebarView {
     Commit,
 }
 
+/// 一个侧栏视图的登记信息：在分段控件里的顺序、切换它的命令、分段里的图标。
+///
+/// 新增视图时在这里添一项，并补上 `SidebarView` 变体对应的绘制：分段控件的顺序、悬停提示、
+/// 快捷键、命令面板里的条目、点击分段后的图标都从这一张表来，不再分散到各处 match。点开之后
+/// 焦点落在哪里、要不要先准备数据（搜索输入框、提交视图的刷新）取决于运行时的状态，由
+/// `App::show_sidebar_page` 处理。
+pub struct SidebarPage {
+    /// 视图本身，也是分段控件里的顺序。
+    pub view: SidebarView,
+    /// 切换它的命令：承担快捷键、命令面板条目和悬停提示里的按键。
+    pub action: Action,
+    /// 分段里的图标；`scale` 为主轴尺寸，`clip` 是允许绘制的范围。
+    pub icon: fn(&mut Frame<'_>, (f32, f32), f32, Color, Rect),
+}
+
+impl SidebarPage {
+    /// 返回悬停提示文字（含快捷键）。
+    pub fn label(&self) -> String {
+        with_key(self.view.title(), Some(self.action))
+    }
+}
+
+/// 总是有的两个视图，顺序即视图切换里的顺序。
+pub const BASE_PAGES: [&SidebarPage; 2] = [
+    &SidebarPage {
+        view: SidebarView::Files,
+        action: Action::ShowFiles,
+        icon: icons::files,
+    },
+    &SidebarPage {
+        view: SidebarView::Search,
+        action: Action::FindInFiles,
+        icon: icons::search,
+    },
+];
+
+/// 目录在仓库里才有的提交视图。
+pub const COMMIT_PAGE: SidebarPage = SidebarPage {
+    view: SidebarView::Commit,
+    action: Action::ShowCommit,
+    icon: icons::git,
+};
+
 impl SidebarView {
+    /// 返回视图的名字，用于分段按钮的悬停提示。
+    pub fn title(self) -> &'static str {
+        match self {
+            SidebarView::Files => t!("workspace-sidebar-files"),
+            SidebarView::Search => t!("workspace-sidebar-search"),
+            SidebarView::Commit => t!("workspace-sidebar-commit"),
+        }
+    }
+
+    /// 返回这个视图的登记信息。
+    pub fn page(self) -> &'static SidebarPage {
+        match self {
+            SidebarView::Files => BASE_PAGES[0],
+            SidebarView::Search => BASE_PAGES[1],
+            SidebarView::Commit => &COMMIT_PAGE,
+        }
+    }
+
     /// 返回悬停提示文字（含快捷键）。
     pub fn label(self) -> String {
-        match self {
-            SidebarView::Files => with_key(t!("workspace-sidebar-files"), Some(Action::ShowFiles)),
-            SidebarView::Search => {
-                with_key(t!("workspace-sidebar-search"), Some(Action::FindInFiles))
-            }
-            SidebarView::Commit => {
-                with_key(t!("workspace-sidebar-commit"), Some(Action::ShowCommit))
-            }
-        }
+        self.page().label()
     }
 }
 
@@ -165,9 +218,6 @@ pub fn traffic_lights_end() -> f32 {
 pub fn set_traffic_lights_end(end: f32) -> bool {
     LIGHTS_END.swap(end.to_bits(), Ordering::Relaxed) != end.to_bits()
 }
-
-/// 总是有的两个侧栏视图。
-pub const BASE_VIEWS: [SidebarView; 2] = [SidebarView::Files, SidebarView::Search];
 
 /// 返回红绿灯右侧第一个按钮的左边缘：侧栏收起时是侧栏开关，展开时是侧栏顶部的「文件」切换。
 ///

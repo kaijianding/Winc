@@ -194,7 +194,7 @@ fn the_sidebar_toggle_stays_next_to_the_traffic_lights() {
     let tabs = view_tabs(
         open.sidebar_button,
         open.sidebar,
-        &BASE_VIEWS.map(|v| (v, 1.0)),
+        &BASE_PAGES.map(|page| (page.view, 1.0)),
     );
     let (files, search) = (tabs[0].0, tabs[1].0);
     let last = tabs.last().unwrap().0;

@@ -334,13 +334,35 @@ impl App {
     /// 显示时焦点交给文件树或搜索输入框，隐藏时还给编辑区；焦点在终端里时保持不变。
     pub(in crate::app) fn toggle_sidebar(&mut self) {
         self.set_sidebar(!self.panels.sidebar.visible);
-        self.focus = match (self.panels.sidebar.visible, self.panels.sidebar.view) {
-            (true, SidebarView::Files) => Focus::Tree,
-            (true, SidebarView::Search) => Focus::GlobalQuery,
-            (true, SidebarView::Commit) => self.commit_view_focus(),
-            (false, _) if self.focus == Focus::Terminal => Focus::Terminal,
-            (false, _) => Focus::Editor,
+        self.focus = match self.panels.sidebar.visible {
+            true => self.sidebar_view_focus(),
+            false if self.focus == Focus::Terminal => Focus::Terminal,
+            false => Focus::Editor,
         };
+    }
+
+    /// 当前侧栏视图点开之后焦点落在哪里。
+    ///
+    /// 提交视图的落点取决于有没有改动（改动列表或时间线），由 [`Self::commit_view_focus`] 决定，
+    /// 登记表里写不下。
+    pub(in crate::app) fn sidebar_view_focus(&mut self) -> Focus {
+        match self.panels.sidebar.view {
+            SidebarView::Files => Focus::Tree,
+            SidebarView::Search => Focus::GlobalQuery,
+            SidebarView::Commit => self.commit_view_focus(),
+        }
+    }
+
+    /// 点视图切换里的 `view`：切过去，并做该视图额外需要的准备。
+    ///
+    /// 搜索要先把焦点放进查找输入框（没有打开目录时在状态栏提示），提交视图要刷新改动；两者都
+    /// 有自己的入口，所以这里按视图分派一次，点击侧栏分段的地方不必再各自判断。
+    pub(in crate::app) fn show_sidebar_page(&mut self, view: SidebarView) {
+        match view {
+            SidebarView::Search => self.show_global_search(false, None),
+            SidebarView::Commit => self.show_commit(),
+            view => self.show_sidebar_view(view),
+        }
     }
 
     /// 返回可能需要展开显示全名的文件树行序号：鼠标悬停在文件树的行或分隔条上时，
